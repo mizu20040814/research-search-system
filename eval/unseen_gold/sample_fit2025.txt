@@ -1,0 +1,17 @@
+# fit2025: ページごとに 1 セッションを無作為抽出（seed=20261130-fit2025）
+# 全 129 セッション・703 件のうち 15 セッション
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_a.html_a6c67a03.html#s6b
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_b.html_634c743c.html#s6c
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_c.html_d5dd2720.html#s6d
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_d.html_609ace25.html#s7e
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_e.html_a181b17a.html#s4f
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_f.html_d95a8595.html#s3d
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_g.html_b80b0833.html#s4m
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_h.html_5b75ef46.html#s6k
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_i.html_00edc752.html#s1g
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_j.html_889afb6e.html#s7q
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_k.html_190c52bc.html#s5j
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_l.html_701a8870.html#s5t
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_m.html_865ee752.html#s7u
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_n.html_fcc2478e.html#s6w
+www.ipsj.or.jp_event_fit_fit2025_abstract_data_html_program_o.html_2f924545.html#s6x

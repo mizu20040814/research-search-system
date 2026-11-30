@@ -1,0 +1,18 @@
+# ipsj87: ページごとに 2 セッションを無作為抽出（seed=20261130-ipsj87）
+# 全 210 セッション・1608 件のうち 16 セッション
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program1.html_c2154602.html#4J
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program1.html_c2154602.html#4K
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program2.html_39009a55.html#1B
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program2.html_39009a55.html#7M
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program3.html_ba73bd5a.html#1N
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program3.html_ba73bd5a.html#5N
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program4.html_6b8950ab.html#5T
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program4.html_6b8950ab.html#1V
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program5.html_7718fb18.html#7ZB
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program5.html_7718fb18.html#4ZC
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program6.html_2074e92f.html#2F
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program6.html_2074e92f.html#2ZD
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program7.html_05829591.html#4ZE
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program7.html_05829591.html#4ZF
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program8.html_72431314.html#6ZJ
+www.ipsj.or.jp_event_taikai_87_WEB_html_program_program8.html_72431314.html#1ZL
