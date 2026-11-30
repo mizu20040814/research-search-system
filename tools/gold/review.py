@@ -299,6 +299,8 @@ kbd{border:1px solid #aaa;border-radius:3px;padding:0 3px;font-size:11px}
 </main>
 <script>
 let D=null, rows=[], notes=[], order=[], cur=-1, page=-1, dirty=false, editing=null, sampleFilter="";
+let gen=0; // 変更のたびに増やす。保存中に変更があったら未保存のまま保つため
+function touch(){gen++;dirty=true;}
 const $=s=>document.querySelector(s);
 const frame=$("#frame");
 
@@ -421,7 +423,7 @@ function highlight(row){
 }
 function mark(st){
   if(cur<0) return;
-  rows[cur]["確認"]=st; dirty=true;
+  rows[cur]["確認"]=st; touch();
   const pos=order.indexOf(cur);
   render();
   const next=order[Math.min(pos+1,order.length-1)];
@@ -447,18 +449,21 @@ function closeEdit(apply){
   if(mode==="missing"){
     const r={"確認":"missing","学会":rows[i]["学会"],...v};
     rows.splice(i+1,0,r); notes.splice(i+1,0,{page:notes[i].page,match:"exact",authors_missing:[],exclude_hint:false,sample:notes[i].sample});
-    dirty=true; render(); select(i+1);
+    touch(); render(); select(i+1);
   }else{
-    Object.assign(rows[i],v); rows[i]["確認"]="fix"; dirty=true; render(); select(i);
+    Object.assign(rows[i],v); rows[i]["確認"]="fix"; touch(); render(); select(i);
   }
 }
 async function save(){
+  const sent=gen;
   const res=await fetch("/api/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({rows})});
   const j=await res.json();
   const R=$("#report"); R.style.display="block";
   if(j.error){R.textContent="保存できませんでした: "+j.error;return;}
-  notes=j.notes; dirty=false; showProgress(j.progress); render(); if(cur>=0) select(cur);
-  R.textContent=`保存しました（${j.saved} 行）\n`+(j.check||[]).join("\n");
+  const changed=gen!==sent; // 送信後に変更があれば、その分はまだ保存されていない
+  if(!changed){notes=j.notes; dirty=false;}
+  showProgress(j.progress); render(); if(cur>=0) select(cur);
+  R.textContent=`保存しました（${j.saved} 行）`+(changed?"。保存中に加えた変更はまだ保存されていません（もう一度 s）":"")+"\n"+(j.check||[]).join("\n");
 }
 document.addEventListener("keydown",e=>{
   if(editing){

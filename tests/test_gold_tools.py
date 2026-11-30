@@ -1,7 +1,9 @@
+import tempfile
 import unittest
+from pathlib import Path
 
 from tools.gold.check import gaps
-from tools.gold.common import split_authors
+from tools.gold.common import ReviewedError, split_authors, write_gold
 
 
 class SplitAuthorsTest(unittest.TestCase):
@@ -27,6 +29,22 @@ class SplitAuthorsTest(unittest.TestCase):
 class GapsTest(unittest.TestCase):
     def test_gap(self):
         self.assertEqual(gaps(["S1-P01", "S1-P03"]), ["S1-P{2}（S1-P1〜S1-P3 の間）"])
+
+
+class WriteGoldTest(unittest.TestCase):
+    def test_reviewed_draft_not_overwritten_without_force(self):
+        row = {"学会": "T", "タイトル": "題", "著者": ["山田 太郎"]}
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            path = write_gold("t", [row], out=out)
+            write_gold("t", [row, row], out=out)          # 未照合なら上書きできる
+            text = path.read_text(encoding="utf-8-sig").replace("\n,T,", "\nok,T,", 1)
+            path.write_text(text, encoding="utf-8-sig")
+            with self.assertRaises(ReviewedError):
+                write_gold("t", [row], out=out)
+            self.assertIn("ok,T,", path.read_text(encoding="utf-8-sig"))
+            write_gold("t", [row], out=out, force=True)
+            self.assertNotIn("ok,T,", path.read_text(encoding="utf-8-sig"))
 
 
 if __name__ == "__main__":

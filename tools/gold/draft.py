@@ -1,9 +1,14 @@
-"""下書きを作る。使い方: python -m tools.gold.draft [サイト名 ...]（省略で全部）"""
+"""下書きを作る。使い方: python -m tools.gold.draft [--force] [サイト名 ...]（省略で全部）
+
+照合済みの行（確認列が空でない行）がある draft_<大会>.csv は上書きせずに止まる。
+上書きしてよいときだけ --force を付ける。
+"""
 from __future__ import annotations
 
+import argparse
 import sys
 
-from .common import OUT, write_gold
+from .common import OUT, ReviewedError, write_gold
 from .sites import SITES
 
 
@@ -17,14 +22,23 @@ def write_sample(name: str, info: dict) -> None:
 
 
 def main(argv: list[str]) -> int:
-    for name in argv or list(SITES):
-        rows, _ = SITES[name]()
-        rows_, info = rows, _
-        path = write_gold(name, rows_)
-        print(f"{name}: {len(rows_)} 行 -> {path}")
+    ap = argparse.ArgumentParser(description="正解データの下書きを作る")
+    ap.add_argument("names", nargs="*", help="大会（省略で全部）")
+    ap.add_argument("--force", action="store_true", help="照合済みの行があっても上書きする")
+    a = ap.parse_args(argv)
+    status = 0
+    for name in a.names or list(SITES):
+        rows, info = SITES[name]()
+        try:
+            path = write_gold(name, rows, force=a.force)
+        except ReviewedError as e:
+            print(f"{name}: {e}", file=sys.stderr)
+            status = 1
+            continue
+        print(f"{name}: {len(rows)} 行 -> {path}")
         if "sampled" in info:
             write_sample(name, info)
-    return 0
+    return status
 
 
 if __name__ == "__main__":
