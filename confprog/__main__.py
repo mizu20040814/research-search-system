@@ -6,6 +6,7 @@
   python -m confprog db build                         # 抽出結果から発表DB(data/db/presentations.jsonl)を作る
   python -m confprog demo                             # 研究課題文を続けて入れて関連する発表を見る(対話式)
   python -m confprog rank "研究課題の文章"             # 関連する発表を並べる(詳しくは search_cli.py)
+  python -m confprog step2 pool / score               # Step2 評価の判定用リスト作成と集計(詳しくは step2.py)
 """
 from __future__ import annotations
 
@@ -29,6 +30,9 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] == "build":
         from .pipeline import main as build_main
         return build_main(argv)
+    if argv and argv[0] == "step2":
+        from .step2 import main as step2_main
+        return step2_main(argv)
     if argv and argv[0] in ("db", "rank", "demo"):
         from .search_cli import main as search_main
         return search_main(argv)
