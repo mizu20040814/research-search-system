@@ -15,11 +15,14 @@
   python -m confprog.generic <プログラムページのURL> --conference MIRU --year 2026
   python -m confprog.generic <URL> --conference ANLP --html data/raw/xxx.html   # 保存済みHTMLを描画して読む
   python -m confprog.generic --conference ANLP --html data/rendered/xxx.html --no-render
+  python -m confprog.generic --conference ANLP --html data/rendered/xxx.html --no-render --title-score count-uniq
+      # 比較版(TK-55)：タイトル欄の点数から文字内容の特徴(長さ・番号・時刻・人名)を外す
 """
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
 import statistics
 import sys
@@ -188,9 +191,21 @@ class Field:
         )
 
 
-def title_score(s: dict) -> float:
+# タイトル欄を選ぶ点数の版(TK-55 の比較用)
+#   full       : 出現回数 × ユニーク率 × 長さの適切さ × 番号でない度合い × 時刻でない度合い × 人名でない度合い(基準手法)
+#   count-uniq : 出現回数 × ユニーク率 だけ(=欄の中の異なる文字列の数)。文字内容の4要素を外した比較版
+# 欄の候補の作り方・MIN_COUNT・同点の処理・後段(著者・番号・セッション)はどちらも同じ
+TITLE_SCORES = ("full", "count-uniq")
+
+
+def title_score(s: dict, variant: str = "full") -> float:
+    base = s["count"] * s["uniq"]
+    if variant == "count-uniq":
+        return base
+    if variant != "full":
+        raise ValueError(f"title_score の版が不明です: {variant}({' / '.join(TITLE_SCORES)})")
     return (
-        s["count"] * s["uniq"] * _lenscore(s["median_len"])
+        base * _lenscore(s["median_len"])
         * (1 - s["id"]) * (1 - s["time"]) * (1 - s["name"])
     )
 
@@ -204,12 +219,21 @@ class Inference:
     pid: Field | None
     session: Field | None
     candidates: list[tuple[float, Field, dict]]
+    variant: str = "full"
+
+    @property
+    def top_ties(self) -> int:
+        """最高点と同じ点数だった欄の候補の数(1なら同点なし)。同点ならページ内で先に出た欄が選ばれている。"""
+        top = self.candidates[0][0]
+        return sum(math.isclose(sc, top, rel_tol=1e-9, abs_tol=1e-12) for sc, _, _ in self.candidates)
 
     def describe(self) -> dict:
         def p(f):
             return " > ".join(f.path[-4:]) if f else None
         return {
+            "title_score": self.variant,
             "title_path": p(self.title),
+            "title_top_ties": self.top_ties,
             "author_path": p(self.author),
             "id_path": p(self.pid),
             "session_path": p(self.session),
@@ -220,7 +244,7 @@ class Inference:
         }
 
 
-def infer(us: list[Unit]) -> Inference:
+def infer(us: list[Unit], variant: str = "full") -> Inference:
     by_path: dict[tuple, Field] = {}
     for u in us:
         by_path.setdefault(u.path, Field(u.path)).members.append(u)
@@ -229,10 +253,10 @@ def infer(us: list[Unit]) -> Inference:
         if len(f.members) < MIN_COUNT:
             continue
         st = f.stats()
-        cands.append((title_score(st), f, st))
+        cands.append((title_score(st, variant), f, st))
     if not cands:
         raise ValueError("繰り返し現れる文字の欄が見つかりません")
-    cands.sort(key=lambda x: -x[0])
+    cands.sort(key=lambda x: -x[0])  # 安定ソート：同点ならページ内で先に出た欄が前
     title = cands[0][1]
 
     pos = [u.order for u in title.members]
@@ -304,7 +328,7 @@ def infer(us: list[Unit]) -> Inference:
         if sc > best:
             best, session = sc, f
 
-    return Inference(title, author, pid, session, cands)
+    return Inference(title, author, pid, session, cands, variant)
 
 
 # 数字を含むものだけを番号とみなす(「Self-supervised」「Multi-task」などを削らない)
@@ -321,9 +345,10 @@ def _clean_id(text: str) -> str:
     return re.sub(r"^[^\w]+|[^\w]+$", "", text.split()[0] if text.split() else text)
 
 
-def extract(html: str, conference: str, year: int | None = None, source_url: str | None = None):
+def extract(html: str, conference: str, year: int | None = None, source_url: str | None = None,
+            variant: str = "full"):
     us = units(parse(html))
-    inf = infer(us)
+    inf = infer(us, variant)
     pos = [u.order for u in inf.title.members]
     bounds = pos + [len(us)]
 
@@ -397,11 +422,11 @@ class ListVerdict:
     reason: str
 
 
-def judge_list(html: str) -> ListVerdict:
+def judge_list(html: str, variant: str = "full") -> ListVerdict:
     """ページが発表一覧かを、抽出器の推定結果から判定する。理由は最初に落ちた条件。"""
     us = units(parse(html))
     try:
-        inf = infer(us)
+        inf = infer(us, variant)
     except ValueError:
         return ListVerdict(False, 0, 0.0, 0.0, [], "繰り返しの欄なし")
     titles = [u.full for u in inf.title.members]
@@ -432,6 +457,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--html", type=Path, help="保存済みの HTML を使う")
     ap.add_argument("--no-render", action="store_true", help="ブラウザで描画せずにそのまま読む")
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--title-score", choices=TITLE_SCORES, default="full",
+                    help="タイトル欄を選ぶ点数の版(count-uniq は文字内容の特徴を外した比較版、TK-55)")
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -453,16 +480,18 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     try:
-        items, inf = extract(html, args.conference, args.year, args.url)
+        items, inf = extract(html, args.conference, args.year, args.url, args.title_score)
     except ValueError as e:
         print(f"エラー: {e}", file=sys.stderr)
         return 1
 
     name = f"{args.conference.lower()}{args.year or ''}"
-    out = args.out or Path("data/out") / f"generic_{name}.json"
+    suffix = "" if args.title_score == "full" else f"_{args.title_score}"
+    out = args.out or Path("data/out") / f"generic_{name}{suffix}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "method": METHOD,
+        "title_score": args.title_score,
         "conference": args.conference,
         "year": args.year,
         "source_url": args.url,
@@ -475,6 +504,7 @@ def main(argv: list[str] | None = None) -> int:
 
     d = inf.describe()
     print(f"抽出件数: {len(items)} 件 / 異なるタイトル: {len({p.title for p in items})} 件")
+    print(f"  title_score  : {d['title_score']}(最高点の同点候補 {d['title_top_ties']} 個)")
     for k in ("title_path", "author_path", "id_path", "session_path"):
         print(f"  {k:13s}: {d[k]}")
     print(f"  著者なし: {sum(not p.authors for p in items)} 件 / セッションなし: {sum(not p.session for p in items)} 件")
