@@ -103,6 +103,10 @@ class CommandTest(unittest.TestCase):
             w.writerows(rows)
         self.assertEqual(main(["step2", "score", "--out-dir", str(self.out), "--queries", str(self.q), "--k", "2"]), 0)
 
+    def test_score_rejects_k_larger_than_pool(self):
+        main(self.args, embed_factory=lambda m: FakeEmbed())
+        self.assertEqual(main(["step2", "score", "--out-dir", str(self.out), "--k", "5"]), 1)
+
     def test_score_rejects_blank_label(self):
         main(self.args, embed_factory=lambda m: FakeEmbed())
         self.assertEqual(main(["step2", "score", "--out-dir", str(self.out), "--k", "2"]), 1)

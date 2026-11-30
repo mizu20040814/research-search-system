@@ -1,7 +1,7 @@
 """Step2(情報推薦)の評価: 判定用リストを作る(pool)・判定から指標を出す(score)。
 
-  python -m confprog step2 pool  --queries eval/step2/queries.csv [--out-dir eval/step2] [--k 10]
-  python -m confprog step2 score [--out-dir eval/step2] [--k 10]
+  python -m confprog step2 pool  [--queries eval/step2/queries.csv] [--out-dir data/out/step2] [--k 10]
+  python -m confprog step2 score [--out-dir data/out/step2] [--k (既定は pool の k)] [--seed 0]
 
 pool: 課題文ごとに BM25 と multilingual-e5(タイトルのみ)の上位 k 件を合わせ、重複を除き、
       手法名と元の順位を隠して混ぜた judge.csv(判定者が label を書く)と、
@@ -24,7 +24,8 @@ from typing import Callable
 
 from .db import DEFAULT_DB_PATH, db_hash, load_db
 
-DEFAULT_DIR = Path("eval/step2")
+DEFAULT_QUERIES = Path("eval/step2/queries.csv")
+DEFAULT_OUT_DIR = Path("data/out/step2")
 DEFAULT_MODEL = "intfloat/multilingual-e5-base"
 METHODS = ("bm25", "e5")
 JUDGE_COLS = ["qid", "no", "event", "title", "authors", "session", "label", "note"]
@@ -183,6 +184,14 @@ def _read_csv(path: Path) -> list[dict]:
 
 
 def cmd_score(args) -> int:
+    meta_path = args.out_dir / "pool_meta.json"
+    pool_k = json.loads(meta_path.read_text(encoding="utf-8"))["k"] if meta_path.exists() else None
+    if args.k is None:
+        args.k = pool_k or 10
+    elif pool_k is not None and args.k > pool_k:
+        print(f"エラー: --k {args.k} は判定用リストを作ったときの k={pool_k} より大きいので集計できません",
+              file=sys.stderr)
+        return 1
     labels = {(r["qid"], r["no"]): r["label"] for r in _read_csv(args.out_dir / "judge.csv")}
     by_q: dict[str, list[dict]] = {}
     missing, unsure = [], 0
@@ -215,7 +224,7 @@ def cmd_score(args) -> int:
     print(f"判断できない(?): {unsure} 件(関連なしとして計算)")
     if n >= 2:
         for x, name in (("ndcg", f"nDCG@{k}"), ("p", f"P@{k}")):
-            d, lo, hi, unit = bootstrap_diff(per_query, writers, x)
+            d, lo, hi, unit = bootstrap_diff(per_query, writers, x, seed=args.seed)
             print(f"e5 − BM25 の {name}: {d:+.3f}(95%区間 {lo:+.3f}〜{hi:+.3f}、{'書き手' if unit == 'writer' else '課題文'}単位のブートストラップ)")
     return 0
 
@@ -224,16 +233,17 @@ def main(argv: list[str], embed_factory: Callable[[str], Callable] = _default_fa
     ap = argparse.ArgumentParser(prog="confprog step2")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("pool", help="判定用リストを作る")
-    p.add_argument("--queries", type=Path, default=DEFAULT_DIR / "queries.csv")
-    p.add_argument("--out-dir", type=Path, default=DEFAULT_DIR)
+    p.add_argument("--queries", type=Path, default=DEFAULT_QUERIES)
+    p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     p.add_argument("--db", type=Path, default=DEFAULT_DB_PATH)
     p.add_argument("--model", default=DEFAULT_MODEL)
     p.add_argument("--cache-dir", type=Path, default=Path("data/db/emb"))
     p.add_argument("--k", type=int, default=10)
     p.add_argument("--force", action="store_true", help="judge.csv があっても作り直す(判定は消える)")
     s = sub.add_parser("score", help="判定から nDCG・P を出す")
-    s.add_argument("--out-dir", type=Path, default=DEFAULT_DIR)
-    s.add_argument("--queries", type=Path, default=DEFAULT_DIR / "queries.csv", help="書き手(writer 列)を読む")
-    s.add_argument("--k", type=int, default=10)
+    s.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
+    s.add_argument("--queries", type=Path, default=DEFAULT_QUERIES, help="書き手(writer 列)を読む")
+    s.add_argument("--k", type=int, default=None, help="既定は pool_meta.json の k(それより大きい値は不可)")
+    s.add_argument("--seed", type=int, default=0, help="ブートストラップの乱数シード")
     args = ap.parse_args(argv[1:] if argv and argv[0] == "step2" else argv)
     return cmd_pool(args, embed_factory) if args.cmd == "pool" else cmd_score(args)
