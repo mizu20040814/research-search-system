@@ -201,7 +201,9 @@ TITLE_SCORES = ("full", "count-uniq")
 def title_score(s: dict, variant: str = "full") -> float:
     base = s["count"] * s["uniq"]
     if variant == "count-uniq":
-        return base
+        # 異なる文字列の数(整数)に戻す。25件×(7/25)が7.000000000000001になるような丸め誤差で
+        # 本来の同点が崩れ、ページ内で後の欄が選ばれるのを防ぐ
+        return float(round(base))
     if variant != "full":
         raise ValueError(f"title_score の版が不明です: {variant}({' / '.join(TITLE_SCORES)})")
     return (

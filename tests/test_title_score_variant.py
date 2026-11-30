@@ -18,6 +18,12 @@ class TitleScoreVariantTest(unittest.TestCase):
         self.assertAlmostEqual(title_score(st, "count-uniq"), 5.0)
         self.assertEqual(title_score(st, "full"), 0.0)  # 番号らしい欄は基準手法では0点
 
+    def test_count_uniq_exact_tie(self):
+        # 7件・7種類と25件・7種類は同点(浮動小数点で 25*(7/25) が 7 をわずかに超えても同点のまま)
+        a = {"count": 7, "uniq": 7 / 7, "median_len": 30, "id": 0, "time": 0, "name": 0}
+        b = {"count": 25, "uniq": 7 / 25, "median_len": 30, "id": 0, "time": 0, "name": 0}
+        self.assertEqual(title_score(a, "count-uniq"), title_score(b, "count-uniq"))
+
     def test_unknown_variant(self):
         with self.assertRaises(ValueError):
             title_score({"count": 3, "uniq": 1.0, "median_len": 30, "id": 0, "time": 0, "name": 0}, "xxx")
