@@ -76,9 +76,25 @@ def split_authors(text: str, extra_seps: str = "") -> list[str]:
     return [clean(n) for n in names if clean(n)]
 
 
-def write_gold(name: str, rows: list[dict]) -> Path:
-    OUT.mkdir(parents=True, exist_ok=True)
-    path = OUT / f"draft_{name}.csv"
+class ReviewedError(RuntimeError):
+    """照合済みの行がある下書きを上書きしようとした。"""
+
+
+def reviewed_count(path: Path) -> int:
+    """既存の下書きで「確認」列が埋まっている行の数（ファイルが無ければ 0）。"""
+    if not path.exists():
+        return 0
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        return sum(1 for r in csv.DictReader(f) if (r.get("確認") or "").strip())
+
+
+def write_gold(name: str, rows: list[dict], out: Path = OUT, force: bool = False) -> Path:
+    """下書きを書く。照合済みの行が1行でもある既存ファイルは、force なしでは上書きしない。"""
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"draft_{name}.csv"
+    n = reviewed_count(path)
+    if n and not force:
+        raise ReviewedError(f"{path.name} には照合済みの行が {n} 行あるので上書きしない（上書きするなら --force）")
     with path.open("w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, fieldnames=COLUMNS)
         w.writeheader()
