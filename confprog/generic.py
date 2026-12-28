@@ -17,6 +17,8 @@
   python -m confprog.generic --conference ANLP --html data/rendered/xxx.html --no-render
   python -m confprog.generic --conference ANLP --html data/rendered/xxx.html --no-render --title-score count-uniq
       # 比較版(TK-55)：タイトル欄の点数から文字内容の特徴(長さ・番号・時刻・人名)を外す
+  python -m confprog.generic --conference ANLP --html data/rendered/xxx.html --no-render --title-score no-name
+      # 1つ抜く版(TK-62)：no-len / no-id / no-time / no-name。1つだけ残す版：only-len / only-id / only-time / only-name
 """
 from __future__ import annotations
 
@@ -191,25 +193,59 @@ class Field:
         )
 
 
-# タイトル欄を選ぶ点数の版(TK-55 の比較用)
+# タイトル欄を選ぶ点数の版(TK-55・TK-62 の比較用)
 #   full       : 出現回数 × ユニーク率 × 長さの適切さ × 番号でない度合い × 時刻でない度合い × 人名でない度合い(基準手法)
-#   count-uniq : 出現回数 × ユニーク率 だけ(=欄の中の異なる文字列の数)。文字内容の4要素を外した比較版
-# 欄の候補の作り方・MIN_COUNT・同点の処理・後段(著者・番号・セッション)はどちらも同じ
-TITLE_SCORES = ("full", "count-uniq")
+#   count-uniq : 出現回数 × ユニーク率 だけ(=欄の中の異なる文字列の数)。文字内容の4要素を外した比較版(TK-55)
+#   no-<要素>  : full から1要素だけ外した版(1つ抜く、TK-62)
+#   only-<要素>: count-uniq に1要素だけ足した版(1つだけ残す、TK-62)
+# 欄の候補の作り方・MIN_COUNT・同点の処理・後段(著者・番号・セッション)はどの版も同じ
+TITLE_FEATURES = ("len", "id", "time", "name")
+TITLE_SCORES = (
+    ("full", "count-uniq")
+    + tuple(f"no-{k}" for k in TITLE_FEATURES)
+    + tuple(f"only-{k}" for k in TITLE_FEATURES)
+)
+
+
+def _feature_factors(s: dict) -> dict[str, float]:
+    """文字内容の4要素それぞれの掛け算の係数(1 ならその要素で点が下がらない)。"""
+    return {
+        "len": _lenscore(s["median_len"]),
+        "id": 1 - s["id"],
+        "time": 1 - s["time"],
+        "name": 1 - s["name"],
+    }
+
+
+def title_features(variant: str) -> tuple[str, ...]:
+    """その版の点数に使う文字内容の要素。"""
+    if variant == "full":
+        return TITLE_FEATURES
+    if variant == "count-uniq":
+        return ()
+    kind, _, key = variant.partition("-")
+    if key in TITLE_FEATURES:
+        if kind == "no":
+            return tuple(k for k in TITLE_FEATURES if k != key)
+        if kind == "only":
+            return (key,)
+    raise ValueError(f"title_score の版が不明です: {variant}({' / '.join(TITLE_SCORES)})")
 
 
 def title_score(s: dict, variant: str = "full") -> float:
+    feats = title_features(variant)
     base = s["count"] * s["uniq"]
-    if variant == "count-uniq":
-        # 異なる文字列の数(整数)に戻す。25件×(7/25)が7.000000000000001になるような丸め誤差で
-        # 本来の同点が崩れ、ページ内で後の欄が選ばれるのを防ぐ
-        return float(round(base))
-    if variant != "full":
-        raise ValueError(f"title_score の版が不明です: {variant}({' / '.join(TITLE_SCORES)})")
-    return (
-        base * _lenscore(s["median_len"])
-        * (1 - s["id"]) * (1 - s["time"]) * (1 - s["name"])
-    )
+    if variant == "full":
+        # 基準手法は TK-55 以前と同じ計算のまま(出力を変えない)
+        f = _feature_factors(s)
+        return base * f["len"] * f["id"] * f["time"] * f["name"]
+    # 比較版は異なる文字列の数(整数)に戻してから掛ける。25件×(7/25)が7.000000000000001になるような
+    # 丸め誤差で本来の同点が崩れ、ページ内で後の欄が選ばれるのを防ぐ(係数が1の要素しか無い欄どうしも同点のまま)
+    score = float(round(base))
+    f = _feature_factors(s)
+    for k in feats:
+        score *= f[k]
+    return score
 
 
 # ---------- 3〜5. 役割の推定 ----------
@@ -460,7 +496,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-render", action="store_true", help="ブラウザで描画せずにそのまま読む")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--title-score", choices=TITLE_SCORES, default="full",
-                    help="タイトル欄を選ぶ点数の版(count-uniq は文字内容の特徴を外した比較版、TK-55)")
+                    help="タイトル欄を選ぶ点数の版(count-uniq は文字内容の4要素を外した比較版 TK-55、"
+                         "no-* は1要素だけ外す版・only-* は1要素だけ残す版 TK-62)")
     args = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
